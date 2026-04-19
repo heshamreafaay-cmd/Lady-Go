@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Core identity across the platform.",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string" },
+        "user_type": { "type": "string", "enum": ["rider", "driver", "admin"] },
+        "full_name": { "type": "string" },
+        "date_of_birth": { "type": "string", "format": "date" },
+        "profile_pic": { "type": "string" },
+        "is_active": { "type": "boolean" },
+        "is_banned": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "gender_verified": { "type": "boolean", "default": false },
+        "age_verified": { "type": "boolean", "default": false },
+        "law_enforcement_consent": { "type": "boolean", "description": "Egyptian Law 87: Shared with security authorities upon request" }
+      },
+      "required": ["phone", "user_type", "full_name"]
+    },
+    "Rider": {
+      "title": "Rider",
+      "description": "Rider-specific profile data.",
+      "type": "object",
+      "properties": {
+        "face_scan_images": { "type": "array", "items": { "type": "string" } },
+        "face_scan_verified": { "type": "boolean" },
+        "face_scan_expiry": { "type": "string", "format": "date-time", "description": "Privacy: delete after 30 days" },
+        "preferred_payment": { "type": "string", "enum": ["cash", "card", "wallet"] }
+      }
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Driver-specific profile and state.",
+      "type": "object",
+      "properties": {
+        "address": { "type": "string" },
+        "commission_rate": { "type": "number", "default": 0.2 },
+        "total_earnings": { "type": "number", "default": 0 },
+        "online_status": { "type": "boolean" },
+        "last_location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "is_verified": { "type": "boolean" },
+        "professional_license_number": { "type": "string" },
+        "criminal_record_verified": { "type": "boolean" },
+        "car_model_year": { "type": "integer", "description": "Egyptian Law: Car must be < 5 years old for ride-sharing" },
+        "drug_test_expiry": { "type": "string", "format": "date" }
+      }
+    },
+    "DriverDocument": {
+      "title": "Driver Document",
+      "description": "KYC documents for driver approval.",
+      "type": "object",
+      "properties": {
+        "driver_id": { "type": "string" },
+        "type": { "type": "string", "enum": ["national_id_front", "national_id_back", "driving_license", "car_registration", "criminal_record"] },
+        "url": { "type": "string" },
+        "expiry_date": { "type": "string", "format": "date" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "review_notes": { "type": "string" }
+      },
+      "required": ["driver_id", "type", "url"]
+    },
+    "Ride": {
+      "title": "Ride",
+      "description": "A trip session.",
+      "type": "object",
+      "properties": {
+        "rider_id": { "type": "string" },
+        "driver_id": { "type": "string" },
+        "status": { "type": "string", "enum": ["requested", "accepted", "arrived", "started", "completed", "cancelled"] },
+        "pickup": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "address": { "type": "string" }
+          }
+        },
+        "dropoff": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "address": { "type": "string" }
+          }
+        },
+        "estimated_fare": { "type": "number" },
+        "final_fare": { "type": "number" },
+        "payment_method": { "type": "string", "enum": ["cash", "card", "wallet"] },
+        "payment_status": { "type": "string", "enum": ["pending", "paid", "refunded"] },
+        "requested_at": { "type": "string", "format": "date-time" },
+        "completed_at": { "type": "string", "format": "date-time" },
+        "cancelled_by": { "type": "string", "enum": ["rider", "driver", "system", "admin"] }
+      },
+      "required": ["rider_id", "status", "pickup", "dropoff"]
+    },
+    "RideRating": {
+      "title": "Ride Rating",
+      "description": "Post-ride feedback.",
+      "type": "object",
+      "properties": {
+        "ride_id": { "type": "string" },
+        "rider_rating": { "type": "number" },
+        "driver_rating": { "type": "number" },
+        "review": { "type": "string" }
+      }
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Financial transaction for a ride.",
+      "type": "object",
+      "properties": {
+        "ride_id": { "type": "string" },
+        "amount": { "type": "number" },
+        "vat_14": { "type": "number", "description": "Egyptian VAT (14%)" },
+        "commission": { "type": "number" },
+        "driver_earning": { "type": "number" },
+        "transaction_id": { "type": "string" },
+        "is_tax_invoice_issued": { "type": "boolean", "default": false }
+      }
+    },
+    "DriverWithdrawal": {
+      "title": "Driver Withdrawal",
+      "description": "Payout record.",
+      "type": "object",
+      "properties": {
+        "driver_id": { "type": "string" },
+        "amount": { "type": "number" },
+        "method": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"] }
+      }
+    },
+    "MaintenanceBooking": {
+      "title": "Maintenance Booking",
+      "description": "Vehicle service appointment.",
+      "type": "object",
+      "properties": {
+        "driver_id": { "type": "string" },
+        "center_id": { "type": "string" },
+        "service_type": { "type": "string" },
+        "booking_date": { "type": "string", "format": "date" },
+        "discount_code": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"] }
+      }
+    },
+    "MaintenanceCenter": {
+      "title": "Maintenance Center",
+      "description": "Partner workshop.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "services": { "type": "array", "items": { "type": "string" } },
+        "discount_percentage": { "type": "number", "default": 50 }
+      }
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Security audit trail.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string" },
+        "action": { "type": "string" },
+        "resource": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "details": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "Central user entity."
+    },
+    "riders": {
+      "schema": "Rider",
+      "description": "Extended rider data (document ID matches user UID)."
+    },
+    "drivers": {
+      "schema": "Driver",
+      "description": "Extended driver data (document ID matches user UID)."
+    },
+    "driver_documents": {
+      "schema": "DriverDocument",
+      "description": "Collections of KYC files."
+    },
+    "rides": {
+      "schema": "Ride",
+      "description": "Trip history."
+    },
+    "ride_ratings": {
+      "schema": "RideRating",
+      "description": "Ratings linked to rides."
+    },
+    "payments": {
+      "schema": "Payment",
+      "description": "Transaction logs."
+    },
+    "driver_withdrawals": {
+      "schema": "DriverWithdrawal",
+      "description": "Payout requests."
+    },
+    "maintenance_bookings": {
+      "schema": "MaintenanceBooking",
+      "description": "Driver service center visits."
+    },
+    "maintenance_centers": {
+      "schema": "MaintenanceCenter",
+      "description": "Verified partner workshops."
+    },
+    "audit_logs": {
+      "schema": "AuditLog",
+      "description": "System-wide security logs."
+    }
+  }
+}

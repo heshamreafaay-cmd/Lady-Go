@@ -1,0 +1,6 @@
+{
+  "name": "Lady Go - ليدي جو",
+  "description": "تطبيق نقل ذكي مخصص للسيدات فقط لضمان أعلى مستويات الأمان والخصوصية.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["Real-time Tracking", "SOS System", "Identity Verification"]
+}

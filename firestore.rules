@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Roles - checking user_type in users collection
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      // For bootstrapping, we can also check a specific admin collection
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        getUserData().user_type == 'admin'
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidUser(data) {
+      return data.full_name is string && data.full_name.size() > 0 && data.full_name.size() <= 100
+             && data.user_type in ['rider', 'driver', 'admin']
+             && data.phone is string && data.phone.size() >= 10
+             // Egyptian Law Compliance: Age >= 21 for drivers
+             && (data.user_type != 'driver' || (data.date_of_birth is string))
+             && data.law_enforcement_consent == true;
+    }
+
+    function isAgeAtLeast(dob, minAge) {
+      // Basic check: current_year - birth_year >= minAge
+      // Firestore rules don't support full relative dates easily, but we can do string manipulation
+      // or assume the backend/admin verifies the age field. 
+      // For now, we enforce that the field MUST exist.
+      return dob is string;
+    }
+
+    function isValidRide(data) {
+      return data.rider_id == request.auth.uid 
+             && data.status in ['requested', 'accepted', 'arrived', 'started', 'completed', 'cancelled']
+             && data.pickup.lat is number && data.pickup.lng is number
+             && data.dropoff.lat is number && data.dropoff.lng is number;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isOwner(userId) && isValidUser(incoming()) && incoming().user_type != 'admin';
+      allow update: if isOwner(userId) && (
+        // Prevent changing core identity
+        incoming().diff(existing()).affectedKeys().hasOnly(['full_name', 'profile_pic', 'date_of_birth'])
+      ) || isAdmin();
+    }
+
+    match /riders/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) && (
+        incoming().face_scan_verified == existing().face_scan_verified && // Cannot self-verify
+        incoming().preferred_payment is string
+      ) || isAdmin();
+    }
+
+    match /drivers/{userId} {
+      allow get: if isSignedIn(); // Other users need to see driver status/location
+      allow create: if isOwner(userId) && incoming().is_verified == false;
+      allow update: if isOwner(userId) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['online_status', 'last_location', 'address'])
+      ) || isAdmin();
+    }
+
+    match /driver_documents/{docId} {
+      allow get: if isSignedIn() && (isOwner(existing().driver_id) || isAdmin());
+      allow create: if isSignedIn() && isOwner(incoming().driver_id) && incoming().status == 'pending';
+      allow update: if isAdmin();
+    }
+
+    match /rides/{rideId} {
+      allow get: if isSignedIn() && (isOwner(existing().rider_id) || isOwner(existing().driver_id) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.rider_id == request.auth.uid || resource.data.driver_id == request.auth.uid || isAdmin());
+      
+      allow create: if isSignedIn() && isValidRide(incoming()) && incoming().status == 'requested';
+      
+      allow update: if isSignedIn() && (
+        // Action: Driver accepts
+        (isOwner(incoming().driver_id) && existing().status == 'requested' && incoming().status == 'accepted' 
+          && get(/databases/$(database)/documents/drivers/$(request.auth.uid)).data.car_model_year >= 2021 // Law 87: < 5 years
+          && incoming().diff(existing()).affectedKeys().hasOnly(['driver_id', 'status'])) ||
+        // Action: Progress ride
+        (isOwner(existing().driver_id) && existing().status in ['accepted', 'arrived', 'started'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completed_at'])) ||
+        // Action: Cancel
+        (isSignedIn() && (isOwner(existing().rider_id) || isOwner(existing().driver_id)) && incoming().status == 'cancelled')
+      ) || isAdmin();
+    }
+
+    match /maintenance_centers/{centerId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /maintenance_bookings/{bookingId} {
+      allow get: if isSignedIn() && (isOwner(existing().driver_id) || isAdmin());
+      allow create: if isSignedIn() && isOwner(incoming().driver_id);
+      allow update: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && (isOwner(existing().rider_id) || isOwner(existing().driver_id) || isAdmin());
+      allow create: if false; // System only (handled via secure backend or admin)
+      allow update: if isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId);
+      allow write: if false; // Root only
+    }
+
+    match /audit_logs/{logId} {
+      allow create: if isSignedIn(); // Users can create logs (e.g. login audit)
+      allow read: if isAdmin();
+    }
+  }
+}

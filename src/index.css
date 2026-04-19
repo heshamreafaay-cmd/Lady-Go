@@ -1,0 +1,99 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;900&family=Poppins:wght@300;400;500;600;700;800;900&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Poppins", "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cairo", "Poppins", ui-sans-serif, system-ui, sans-serif;
+  
+  /* Lady Go Official Palette (#EC4899 Pink, #C084FC Lavender, #1F2937 Gray) */
+  --color-brand-primary: #EC4899;    
+  --color-brand-secondary: #C084FC;  
+  --color-brand-bg: #FDF2F8;         
+  --color-brand-card: #FFFFFF;       
+  --color-brand-text: #1F2937;       
+  --color-brand-muted: #6B7280;      
+  --color-brand-emergency: #DC2626;  
+  
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  --radius-4xl: 3.5rem;
+
+  --shadow-lux: 0 20px 40px -15px rgba(0, 0, 0, 0.1);
+  --shadow-primary: 0 20px 40px -15px rgba(236, 72, 153, 0.3);
+}
+
+@layer base {
+  body {
+    @apply bg-brand-bg text-brand-text font-sans antialiased overflow-x-hidden;
+    font-feature-settings: "ss01", "ss02", "cv01", "cv02";
+  }
+
+  [dir="rtl"] {
+    font-family: "Cairo", sans-serif;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-white/70 backdrop-blur-2xl border border-white/40 shadow-lux;
+  }
+  
+  .lady-button {
+    @apply h-14 px-8 rounded-full font-black flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg relative overflow-hidden;
+  }
+
+  .lady-button::after {
+    content: '';
+    @apply absolute inset-0 bg-white/10 opacity-0 hover:opacity-100 transition-opacity;
+  }
+
+  .lady-button-primary {
+    @apply h-14 px-8 rounded-full font-black flex items-center justify-center gap-2 transition-all active:scale-95 relative overflow-hidden bg-brand-primary text-white shadow-primary hover:-translate-y-0.5;
+  }
+
+  .lady-button-secondary {
+    @apply h-14 px-8 rounded-full font-black flex items-center justify-center gap-2 transition-all active:scale-95 relative overflow-hidden bg-brand-secondary text-white hover:-translate-y-0.5;
+  }
+
+  .lady-input {
+    @apply h-14 px-6 rounded-2xl bg-white border border-transparent shadow-sm focus:border-brand-primary/30 focus:ring-4 focus:ring-brand-primary/10 outline-none transition-all font-bold text-brand-text placeholder:text-brand-muted/40;
+  }
+
+  /* Status Badge */
+  .status-badge {
+    @apply px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest uppercase border;
+  }
+
+  /* Shimmer Effect */
+  .shimmer {
+    @apply relative overflow-hidden bg-white/5;
+  }
+  .shimmer::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent animate-[shimmer_2s_infinite];
+  }
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+/* Dark Mode Logic */
+[data-theme='dark'] {
+  --color-brand-bg: #111827;
+  --color-brand-card: #1F2937;
+  --color-brand-text: #F9FAFB;
+  --color-brand-muted: #9CA3AF;
+  
+  .glass-card {
+    @apply bg-slate-800/80 border-white/10 shadow-none;
+  }
+  
+  .lady-input {
+    @apply bg-slate-800 text-white border-white/5;
+  }
+}
+
+/* Hide template badges */
+[data-hercules-badge], .hercules-badge, #hercules-badge { display: none !important; }
